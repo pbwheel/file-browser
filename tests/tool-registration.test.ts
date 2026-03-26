@@ -42,7 +42,7 @@ describe("file_browser tool registration", () => {
 
   it("executes list requests through the filesystem service", async () => {
     const registerTool = vi.fn();
-    listMock.mockResolvedValueOnce({
+    const envelope = {
       ok: true,
       action: "list",
       path: "",
@@ -53,6 +53,10 @@ describe("file_browser tool registration", () => {
       has_prev: false,
       has_next: false,
       entries: [],
+    };
+
+    listMock.mockResolvedValueOnce({
+      ...envelope,
     });
 
     const { default: plugin } = await import("../index.ts");
@@ -89,16 +93,12 @@ describe("file_browser tool registration", () => {
       showHidden: false,
     });
     expect(result).toEqual({
-      ok: true,
-      action: "list",
-      path: "",
-      name: "",
-      parent_path: null,
-      page: 1,
-      page_size: 12,
-      has_prev: false,
-      has_next: false,
-      entries: [],
+      content: [
+        {
+          type: "json",
+          json: envelope,
+        },
+      ],
     });
   });
 });

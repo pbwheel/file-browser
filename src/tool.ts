@@ -32,6 +32,17 @@ interface ToolApi {
   }): void;
 }
 
+function asToolResult(json: unknown) {
+  return {
+    content: [
+      {
+        type: "json" as const,
+        json,
+      },
+    ],
+  };
+}
+
 export function registerFileBrowserTool(api: ToolApi): void {
   const service = createFileBrowserService(api.config);
 
@@ -74,22 +85,28 @@ export function registerFileBrowserTool(api: ToolApi): void {
     async execute(_toolCallId, params) {
       switch (params.action) {
         case "list":
-          return service.list({
-            path: params.path,
-            page: params.page ?? 1,
-            pageSize: params.page_size ?? 12,
-            showHidden: params.show_hidden ?? false,
-          });
+          return asToolResult(
+            await service.list({
+              path: params.path,
+              page: params.page ?? 1,
+              pageSize: params.page_size ?? 12,
+              showHidden: params.show_hidden ?? false,
+            }),
+          );
         case "stat":
-          return service.stat({
-            path: params.path,
-          });
+          return asToolResult(
+            await service.stat({
+              path: params.path,
+            }),
+          );
         case "read_text":
-          return service.readText({
-            path: params.path,
-            offset: params.offset ?? 0,
-            maxBytes: params.max_bytes ?? api.config.maxReadBytes,
-          });
+          return asToolResult(
+            await service.readText({
+              path: params.path,
+              offset: params.offset ?? 0,
+              maxBytes: params.max_bytes ?? api.config.maxReadBytes,
+            }),
+          );
       }
     },
   });
