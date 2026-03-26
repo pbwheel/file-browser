@@ -3,6 +3,18 @@ import type { BrowserAction, BrowserIntent } from "../../src/types.ts";
 const PREFIX = "fb";
 const VERSION = "v1";
 
+function encodePath(path: string): string {
+  return encodeURIComponent(path).replace(/%2F/gi, "/");
+}
+
+function decodePath(path: string): string {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    throw new Error(`Malformed callback path: ${path}`);
+  }
+}
+
 function assertAction(value: string): asserts value is BrowserAction {
   if (value !== "list" && value !== "stat" && value !== "read_text") {
     throw new Error(`Unsupported callback action: ${value}`);
@@ -22,11 +34,11 @@ function decodePart(part: string): [string, string] {
 export function encodeCallback(intent: BrowserIntent): string {
   switch (intent.action) {
     case "list":
-      return `${PREFIX}|${VERSION}|a=list|p=${intent.path}|pg=${intent.page}`;
+      return `${PREFIX}|${VERSION}|a=list|p=${encodePath(intent.path)}|pg=${intent.page}`;
     case "stat":
-      return `${PREFIX}|${VERSION}|a=stat|p=${intent.path}`;
+      return `${PREFIX}|${VERSION}|a=stat|p=${encodePath(intent.path)}`;
     case "read_text":
-      return `${PREFIX}|${VERSION}|a=read_text|p=${intent.path}|o=${intent.offset}`;
+      return `${PREFIX}|${VERSION}|a=read_text|p=${encodePath(intent.path)}|o=${intent.offset}`;
   }
 }
 
@@ -39,7 +51,7 @@ export function decodeCallback(value: string): BrowserIntent {
 
   const fields = new Map(parts.slice(2).map(decodePart));
   const action = fields.get("a");
-  const path = fields.get("p");
+  const rawPath = fields.get("p");
 
   if (!action) {
     throw new Error("Malformed callback: missing action");
@@ -47,9 +59,11 @@ export function decodeCallback(value: string): BrowserIntent {
 
   assertAction(action);
 
-  if (path === undefined) {
+  if (rawPath === undefined) {
     throw new Error("Malformed callback: missing path");
   }
+
+  const path = decodePath(rawPath);
 
   switch (action) {
     case "list": {

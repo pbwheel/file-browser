@@ -36,6 +36,19 @@ describe("callback protocol", () => {
     });
   });
 
+  it("round-trips a path containing a pipe", () => {
+    const callback = encodeCallback({
+      action: "stat",
+      path: "app/a|b.log",
+    });
+
+    expect(callback).toBe("fb|v1|a=stat|p=app/a%7Cb.log");
+    expect(decodeCallback(callback)).toEqual({
+      action: "stat",
+      path: "app/a|b.log",
+    });
+  });
+
   it("rejects malformed callbacks", () => {
     expect(() => decodeCallback("fb|v1|a=delete|p=app")).toThrow(
       "Unsupported callback action: delete",
