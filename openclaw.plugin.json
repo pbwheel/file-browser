@@ -1,0 +1,30 @@
+{
+  "id": "file-browser",
+  "name": "File Browser",
+  "description": "Browse files under a configured base path",
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "basePath": {
+        "type": "string",
+        "description": "Base directory allowed for browsing"
+      },
+      "maxEntries": {
+        "type": "integer",
+        "default": 50
+      },
+      "maxReadBytes": {
+        "type": "integer",
+        "default": 8192
+      },
+      "allowHidden": {
+        "type": "boolean",
+        "default": false
+      }
+    },
+    "required": [
+      "basePath"
+    ]
+  }
+}

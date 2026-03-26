@@ -1,0 +1,19 @@
+{
+  "name": "@yourorg/openclaw-file-browser",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "openclaw": {
+    "extensions": [
+      "./index.ts"
+    ]
+  },
+  "devDependencies": {
+    "@esbuild/darwin-arm64": "0.27.4",
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.4"
+  }
+}
