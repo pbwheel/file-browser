@@ -1,0 +1,96 @@
+import { describe, expect, it, vi } from "vitest";
+
+import {
+  handleBrowseCommand,
+  handleTelegramCallback,
+} from "../examples/agent-telegram-flow/handlers.ts";
+
+describe("handleBrowseCommand", () => {
+  it("turns a browse command into a sendMessage directory response", async () => {
+    const callFileBrowser = vi.fn().mockResolvedValue({
+      ok: true,
+      action: "list",
+      path: "app",
+      name: "app",
+      parent_path: "",
+      page: 1,
+      page_size: 12,
+      has_prev: false,
+      has_next: false,
+      entries: [],
+    });
+
+    const response = await handleBrowseCommand("浏览 /app", { callFileBrowser });
+
+    expect(callFileBrowser).toHaveBeenCalledWith({
+      action: "list",
+      path: "app",
+      page: 1,
+      page_size: 12,
+      show_hidden: false,
+    });
+    expect(response.method).toBe("sendMessage");
+    expect(response.text).toContain("当前目录：/app");
+  });
+});
+
+describe("handleTelegramCallback", () => {
+  it("uses editMessage for callback-driven directory navigation", async () => {
+    const callFileBrowser = vi.fn().mockResolvedValue({
+      ok: true,
+      action: "list",
+      path: "app/logs",
+      name: "logs",
+      parent_path: "app",
+      page: 2,
+      page_size: 12,
+      has_prev: true,
+      has_next: false,
+      entries: [],
+    });
+
+    const response = await handleTelegramCallback(
+      "callback_data: fb|v1|a=list|p=app/logs|pg=2",
+      {
+        callFileBrowser,
+        canEditMessage: true,
+      },
+    );
+
+    expect(callFileBrowser).toHaveBeenCalledWith({
+      action: "list",
+      path: "app/logs",
+      page: 2,
+      page_size: 12,
+      show_hidden: false,
+    });
+    expect(response.method).toBe("editMessage");
+  });
+
+  it("falls back to sendMessage when editMessage is unavailable", async () => {
+    const callFileBrowser = vi.fn().mockResolvedValue({
+      ok: false,
+      error: {
+        code: "NOT_FOUND",
+        message: "path does not exist",
+      },
+    });
+
+    const response = await handleTelegramCallback(
+      "callback_data: fb|v1|a=read_text|p=app/logs/app.log|o=0",
+      {
+        callFileBrowser,
+        canEditMessage: false,
+      },
+    );
+
+    expect(callFileBrowser).toHaveBeenCalledWith({
+      action: "read_text",
+      path: "app/logs/app.log",
+      offset: 0,
+      max_bytes: 8192,
+    });
+    expect(response.method).toBe("sendMessage");
+    expect(response.text).toContain("路径不存在");
+  });
+});
