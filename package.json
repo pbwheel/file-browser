@@ -11,7 +11,7 @@
     ]
   },
   "dependencies": {
-    "openclaw": "latest"
+    "openclaw": "2026.3.24"
   },
   "devDependencies": {
     "typescript": "^5.9.2",
