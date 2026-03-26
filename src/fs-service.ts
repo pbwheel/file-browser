@@ -1,4 +1,5 @@
-import { lstat, open, readdir } from "node:fs/promises";
+import { constants } from "node:fs";
+import { access, lstat, open, readdir } from "node:fs/promises";
 import path from "node:path";
 
 import { resolveBrowserPath } from "./path-guard.ts";
@@ -97,6 +98,24 @@ function errorResult(code: BrowserErrorCode, message: string): BrowserErrorResul
 }
 
 function fromThrownError(error: unknown): BrowserErrorResult {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error.code === "EACCES" || error.code === "EPERM")
+  ) {
+    return errorResult("ACCESS_DENIED", "path is not readable");
+  }
+
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "ENOENT"
+  ) {
+    return errorResult("NOT_FOUND", "path does not exist");
+  }
+
   if (error instanceof Error) {
     const separatorIndex = error.message.indexOf(": ");
 
@@ -151,6 +170,24 @@ async function statTextLikelihood(absolutePath: string): Promise<boolean> {
     return isTextLikely(buffer.subarray(0, bytesRead));
   } finally {
     await handle.close();
+  }
+}
+
+async function canReadPath(absolutePath: string): Promise<boolean> {
+  try {
+    await access(absolutePath, constants.R_OK);
+    return true;
+  } catch (error) {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      (error.code === "EACCES" || error.code === "EPERM")
+    ) {
+      return false;
+    }
+
+    throw error;
   }
 }
 
@@ -231,8 +268,12 @@ export function createFileBrowserService(config: FileBrowserConfig) {
         const resolved = resolveBrowserPath(config.basePath, input.path);
         const stats = await lstat(resolved.absolutePath);
         const type = entryTypeFromStats(stats);
-        const readable = type === "file" || type === "directory";
-        const isText = type === "file" ? await statTextLikelihood(resolved.absolutePath) : false;
+        const readable =
+          type === "file" || type === "directory"
+            ? await canReadPath(resolved.absolutePath)
+            : false;
+        const isText =
+          type === "file" && readable ? await statTextLikelihood(resolved.absolutePath) : false;
 
         return {
           ok: true,

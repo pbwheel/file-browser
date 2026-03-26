@@ -1,9 +1,4 @@
-import {
-  mkdtemp,
-  mkdir,
-  symlink,
-  writeFile,
-} from "node:fs/promises";
+import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -15,17 +10,19 @@ describe("file browser service", () => {
   let rootPath: string;
 
   beforeEach(async () => {
-    rootPath = await mkdtemp(path.join(tmpdir(), "file-browser-"));
+    rootPath = await fs.mkdtemp(path.join(tmpdir(), "file-browser-"));
 
-    await mkdir(path.join(rootPath, "app"));
-    await mkdir(path.join(rootPath, "logs"));
-    await writeFile(path.join(rootPath, "notes.txt"), "hello world\n");
-    await writeFile(path.join(rootPath, ".secret"), "hidden");
-    await writeFile(
+    await fs.mkdir(path.join(rootPath, "app"));
+    await fs.mkdir(path.join(rootPath, "logs"));
+    await fs.writeFile(path.join(rootPath, "notes.txt"), "hello world\n");
+    await fs.writeFile(path.join(rootPath, ".secret"), "hidden");
+    await fs.writeFile(
       path.join(rootPath, "blob.bin"),
       Buffer.from([0x00, 0xff, 0x01, 0x02]),
     );
-    await symlink(
+    await fs.writeFile(path.join(rootPath, "locked.txt"), "top secret\n");
+    await fs.chmod(path.join(rootPath, "locked.txt"), 0o000);
+    await fs.symlink(
       path.join(rootPath, "notes.txt"),
       path.join(rootPath, "notes-link.txt"),
     );
@@ -127,5 +124,42 @@ describe("file browser service", () => {
     expect(binaryResult.error.code).toBe("NOT_TEXT");
     expect(symlinkResult.ok).toBe(false);
     expect(symlinkResult.error.code).toBe("UNSUPPORTED");
+  });
+
+  it("maps permission failures to ACCESS_DENIED", async () => {
+    const service = createFileBrowserService({
+      basePath: rootPath,
+      maxEntries: 10,
+      maxReadBytes: 8,
+      allowHidden: false,
+    });
+
+    const result = await service.readText({
+      path: "locked.txt",
+      offset: 0,
+      maxBytes: 8,
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.error.code).toBe("ACCESS_DENIED");
+  });
+
+  it("reports readable based on actual access checks", async () => {
+    const service = createFileBrowserService({
+      basePath: rootPath,
+      maxEntries: 10,
+      maxReadBytes: 8,
+      allowHidden: false,
+    });
+
+    const result = await service.stat({ path: "locked.txt" });
+
+    expect(result).toMatchObject({
+      ok: true,
+      action: "stat",
+      path: "locked.txt",
+      readable: false,
+      is_text_likely: false,
+    });
   });
 });
