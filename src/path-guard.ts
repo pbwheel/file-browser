@@ -21,6 +21,12 @@ function normalizeProtocolPath(inputPath: string): string {
     throw pathError("INVALID_PATH", "absolute paths are not allowed");
   }
 
+  const rawSegments = protocolPath.split("/");
+
+  if (rawSegments.includes("..")) {
+    throw pathError("INVALID_PATH", "parent traversal is not allowed");
+  }
+
   const normalized = path.posix.normalize(protocolPath);
 
   if (normalized === ".." || normalized.startsWith("../")) {

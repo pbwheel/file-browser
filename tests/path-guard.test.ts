@@ -31,5 +31,8 @@ describe("resolveBrowserPath", () => {
     expect(() => resolveBrowserPath("/tmp/base", "../etc/passwd")).toThrow(
       "INVALID_PATH",
     );
+    expect(() => resolveBrowserPath("/tmp/base", "app/../secret.txt")).toThrow(
+      "INVALID_PATH",
+    );
   });
 });
