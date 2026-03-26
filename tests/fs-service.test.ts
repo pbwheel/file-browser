@@ -14,6 +14,7 @@ describe("file browser service", () => {
 
     await fs.mkdir(path.join(rootPath, "app"));
     await fs.mkdir(path.join(rootPath, "logs"));
+    await fs.mkdir(path.join(rootPath, "sealed"));
     await fs.writeFile(path.join(rootPath, "notes.txt"), "hello world\n");
     await fs.writeFile(path.join(rootPath, ".secret"), "hidden");
     await fs.writeFile(
@@ -22,6 +23,7 @@ describe("file browser service", () => {
     );
     await fs.writeFile(path.join(rootPath, "locked.txt"), "top secret\n");
     await fs.chmod(path.join(rootPath, "locked.txt"), 0o000);
+    await fs.chmod(path.join(rootPath, "sealed"), 0o400);
     await fs.symlink(
       path.join(rootPath, "notes.txt"),
       path.join(rootPath, "notes-link.txt"),
@@ -158,6 +160,26 @@ describe("file browser service", () => {
       ok: true,
       action: "stat",
       path: "locked.txt",
+      readable: false,
+      is_text_likely: false,
+    });
+  });
+
+  it("treats directories without execute permission as unreadable", async () => {
+    const service = createFileBrowserService({
+      basePath: rootPath,
+      maxEntries: 10,
+      maxReadBytes: 8,
+      allowHidden: false,
+    });
+
+    const result = await service.stat({ path: "sealed" });
+
+    expect(result).toMatchObject({
+      ok: true,
+      action: "stat",
+      path: "sealed",
+      type: "directory",
       readable: false,
       is_text_likely: false,
     });

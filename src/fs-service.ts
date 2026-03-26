@@ -173,9 +173,15 @@ async function statTextLikelihood(absolutePath: string): Promise<boolean> {
   }
 }
 
-async function canReadPath(absolutePath: string): Promise<boolean> {
+async function canReadPath(
+  absolutePath: string,
+  type: "directory" | "file",
+): Promise<boolean> {
   try {
-    await access(absolutePath, constants.R_OK);
+    const mode =
+      type === "directory" ? constants.R_OK | constants.X_OK : constants.R_OK;
+
+    await access(absolutePath, mode);
     return true;
   } catch (error) {
     if (
@@ -270,7 +276,7 @@ export function createFileBrowserService(config: FileBrowserConfig) {
         const type = entryTypeFromStats(stats);
         const readable =
           type === "file" || type === "directory"
-            ? await canReadPath(resolved.absolutePath)
+            ? await canReadPath(resolved.absolutePath, type)
             : false;
         const isText =
           type === "file" && readable ? await statTextLikelihood(resolved.absolutePath) : false;
