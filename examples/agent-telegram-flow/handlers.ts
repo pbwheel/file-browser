@@ -148,10 +148,6 @@ function toToolRequest(intent: BrowserIntent): ToolRequest {
 }
 
 function fallbackPathForIntent(intent: BrowserIntent): string {
-  if (intent.action === "list") {
-    return intent.path;
-  }
-
   const dirname = path.posix.dirname(intent.path);
   return dirname === "." ? "" : dirname;
 }

@@ -136,6 +136,28 @@ describe("handleTelegramCallback", () => {
     );
   });
 
+  it("falls back to the parent directory when a nested list callback fails", async () => {
+    const callFileBrowser = vi.fn().mockResolvedValue({
+      ok: false,
+      error: {
+        code: "NOT_FOUND",
+        message: "path does not exist",
+      },
+    });
+
+    const response = await handleTelegramCallback(
+      "callback_data: fb|v1|a=list|p=app/missing|pg=1",
+      {
+        callFileBrowser,
+        canEditMessage: true,
+      },
+    );
+
+    expect(response.replyMarkup.inline_keyboard[0][0].callback_data).toBe(
+      "fb|v1|a=list|p=app|pg=1",
+    );
+  });
+
   it("does not mask downstream tool failures as malformed callback input", async () => {
     const callFileBrowser = vi.fn().mockRejectedValue(new Error("tool exploded"));
 
