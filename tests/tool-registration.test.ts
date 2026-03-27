@@ -1,3 +1,4 @@
+import type { OpenClawPluginApi } from "openclaw/plugin-sdk/plugin-entry";
 import { describe, expect, it, vi } from "vitest";
 
 const listMock = vi.fn();
@@ -21,16 +22,18 @@ describe("file_browser tool registration", () => {
   it("registers the file_browser tool", async () => {
     const registerTool = vi.fn();
     const { default: plugin } = await import("../index.ts");
-
-    plugin.register({
-      config: {
+    const api = {
+      config: {},
+      pluginConfig: {
         basePath: "/tmp/base",
         maxEntries: 50,
         maxReadBytes: 8192,
         allowHidden: false,
       },
       registerTool,
-    });
+    } as unknown as OpenClawPluginApi;
+
+    plugin.register(api);
 
     expect(registerTool).toHaveBeenCalledTimes(1);
     expect(registerTool).toHaveBeenCalledWith(
@@ -60,16 +63,18 @@ describe("file_browser tool registration", () => {
     });
 
     const { default: plugin } = await import("../index.ts");
-
-    plugin.register({
-      config: {
+    const api = {
+      config: {},
+      pluginConfig: {
         basePath: "/tmp/base",
         maxEntries: 50,
         maxReadBytes: 8192,
         allowHidden: false,
       },
       registerTool,
-    });
+    } as unknown as OpenClawPluginApi;
+
+    plugin.register(api);
 
     const registeredTool = registerTool.mock.calls[0]?.[0];
     const result = await registeredTool.execute("tool-call-id", {
@@ -95,10 +100,11 @@ describe("file_browser tool registration", () => {
     expect(result).toEqual({
       content: [
         {
-          type: "json",
-          json: envelope,
+          type: "text",
+          text: JSON.stringify(envelope, null, 2),
         },
       ],
+      details: envelope,
     });
   });
 });

@@ -6,6 +6,26 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { createFileBrowserService } from "../src/fs-service.ts";
 
+function expectOk<T extends { ok: boolean }>(
+  result: T,
+): asserts result is Extract<T, { ok: true }> {
+  expect(result.ok).toBe(true);
+
+  if (!result.ok) {
+    throw new Error("expected successful result");
+  }
+}
+
+function expectError<T extends { ok: boolean }>(
+  result: T,
+): asserts result is Extract<T, { ok: false }> {
+  expect(result.ok).toBe(false);
+
+  if (result.ok) {
+    throw new Error("expected error result");
+  }
+}
+
 describe("file browser service", () => {
   let rootPath: string;
 
@@ -52,6 +72,8 @@ describe("file browser service", () => {
       has_prev: false,
       has_next: true,
     });
+    expectOk(result);
+
     expect(result.entries.map((entry) => [entry.name, entry.type])).toEqual([
       ["app", "directory"],
       ["logs", "directory"],
@@ -122,9 +144,9 @@ describe("file browser service", () => {
       maxBytes: 8,
     });
 
-    expect(binaryResult.ok).toBe(false);
+    expectError(binaryResult);
     expect(binaryResult.error.code).toBe("NOT_TEXT");
-    expect(symlinkResult.ok).toBe(false);
+    expectError(symlinkResult);
     expect(symlinkResult.error.code).toBe("UNSUPPORTED");
   });
 
@@ -142,7 +164,7 @@ describe("file browser service", () => {
       maxBytes: 8,
     });
 
-    expect(result.ok).toBe(false);
+    expectError(result);
     expect(result.error.code).toBe("ACCESS_DENIED");
   });
 

@@ -1,3 +1,5 @@
+import type { AnyAgentTool, OpenClawPluginApi } from "openclaw/plugin-sdk/plugin-entry";
+
 import { createFileBrowserService } from "./fs-service.ts";
 
 interface FileBrowserPluginConfig {
@@ -17,10 +19,11 @@ interface FileBrowserToolParams {
   offset?: number;
 }
 
-interface ToolApi {
-  config: FileBrowserPluginConfig;
-  registerTool(tool: {
+type ToolApi = Pick<OpenClawPluginApi, "pluginConfig" | "registerTool">;
+
+interface RegisteredTool {
     name: string;
+    label: string;
     description: string;
     parameters: {
       type: "object";
@@ -28,26 +31,50 @@ interface ToolApi {
       required: string[];
       properties: Record<string, unknown>;
     };
-    execute(toolCallId: string, params: FileBrowserToolParams): Promise<unknown>;
-  }): void;
+    execute: AnyAgentTool["execute"];
 }
 
-function asToolResult(json: unknown) {
+function resolvePluginConfig(
+  pluginConfig: ToolApi["pluginConfig"],
+): FileBrowserPluginConfig {
+  const raw = pluginConfig ?? {};
+
+  if (typeof raw.basePath !== "string") {
+    throw new Error("file-browser plugin requires a string basePath");
+  }
+
+  return {
+    basePath: raw.basePath,
+    maxEntries:
+      typeof raw.maxEntries === "number" ? raw.maxEntries : 50,
+    maxReadBytes:
+      typeof raw.maxReadBytes === "number" ? raw.maxReadBytes : 8192,
+    allowHidden:
+      typeof raw.allowHidden === "boolean" ? raw.allowHidden : false,
+  };
+}
+
+function asToolResult(
+  json: unknown,
+): Awaited<ReturnType<AnyAgentTool["execute"]>> {
   return {
     content: [
       {
-        type: "json" as const,
-        json,
+        type: "text" as const,
+        text: JSON.stringify(json, null, 2),
       },
     ],
+    details: json,
   };
 }
 
 export function registerFileBrowserTool(api: ToolApi): void {
-  const service = createFileBrowserService(api.config);
+  const config = resolvePluginConfig(api.pluginConfig);
+  const service = createFileBrowserService(config);
 
-  api.registerTool({
+  const tool: RegisteredTool = {
     name: "file_browser",
+    label: "File Browser",
     description: "Browse files under a configured base path",
     parameters: {
       type: "object",
@@ -104,10 +131,14 @@ export function registerFileBrowserTool(api: ToolApi): void {
             await service.readText({
               path: params.path,
               offset: params.offset ?? 0,
-              maxBytes: params.max_bytes ?? api.config.maxReadBytes,
+              maxBytes: params.max_bytes ?? config.maxReadBytes,
             }),
           );
       }
+
+      throw new Error(`Unsupported action: ${String(params.action)}`);
     },
-  });
+  };
+
+  api.registerTool(tool);
 }

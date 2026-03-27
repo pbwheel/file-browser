@@ -6,12 +6,16 @@
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
     "types": [
+      "node",
       "vitest/globals"
     ]
   },
   "include": [
     "index.ts",
+    "src/**/*.ts",
+    "examples/**/*.ts",
     "tests/**/*.ts"
   ]
 }
