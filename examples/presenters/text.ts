@@ -1,4 +1,8 @@
-import type { BrowserViewModel } from "./types.ts";
+import type {
+  BrowserNavAction,
+  BrowserUiAction,
+  BrowserViewModel,
+} from "./types.ts";
 
 function tagForEntry(emphasis: "directory" | "file" | "symlink" | "other"): string {
   switch (emphasis) {
@@ -10,6 +14,27 @@ function tagForEntry(emphasis: "directory" | "file" | "symlink" | "other"): stri
       return "[LINK]";
     default:
       return "[ITEM]";
+  }
+}
+
+function commandForAction(
+  action: BrowserNavAction | BrowserUiAction,
+): string | null {
+  switch (action.kind) {
+    case "go-parent":
+      return "back";
+    case "go-root":
+      return "root";
+    case "go-prev-page":
+      return "prev";
+    case "go-next-page":
+      return "next";
+    case "read-more":
+      return "more";
+    case "show-meta":
+      return "meta";
+    default:
+      return null;
   }
 }
 
@@ -30,6 +55,17 @@ export function renderTextBrowser(vm: BrowserViewModel): { text: string } {
         lines.push("", `导航：${vm.navigation.map((action) => action.label).join("，")}`);
       }
 
+      const commands = [
+        ...vm.entries.map((_, index) => `open ${index + 1}`),
+        ...vm.navigation
+          .map((action) => commandForAction(action))
+          .filter((command): command is string => command !== null),
+      ];
+
+      if (commands.length > 0) {
+        lines.push("", `命令：${commands.join(", ")}`);
+      }
+
       return { text: lines.join("\n") };
     }
     case "file": {
@@ -41,15 +77,27 @@ export function renderTextBrowser(vm: BrowserViewModel): { text: string } {
 
       if (vm.navigation.length > 0) {
         lines.push("", `可用操作：${vm.navigation.map((action) => action.label).join("，")}`);
+        const commands = vm.navigation
+          .map((action) => commandForAction(action))
+          .filter((command): command is string => command !== null);
+
+        if (commands.length > 0) {
+          lines.push(`命令：${commands.join(", ")}`);
+        }
       }
 
       return { text: lines.join("\n") };
     }
-    case "error":
+    case "error": {
+      const commands = vm.recovery
+        .map((action) => commandForAction(action))
+        .filter((command): command is string => command !== null);
+
       return {
         text: `错误：${vm.title}\n${vm.message}\n\n恢复：${vm.recovery
           .map((action) => action.label)
-          .join("，")}`,
+          .join("，")}${commands.length > 0 ? `\n命令：${commands.join(", ")}` : ""}`,
       };
+    }
   }
 }

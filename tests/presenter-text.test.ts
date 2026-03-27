@@ -38,6 +38,43 @@ describe("renderTextBrowser", () => {
     expect(payload.text).toContain("导航：➡️ 下一页");
   });
 
+  it("derives fallback commands from navigation and entry position", () => {
+    const payload = renderTextBrowser({
+      kind: "directory",
+      title: "当前目录",
+      pathLabel: "/app",
+      entries: [
+        {
+          label: "src",
+          emphasis: "directory",
+          action: { kind: "open-directory", path: "app/src", page: 1 },
+        },
+        {
+          label: "README.md",
+          emphasis: "file",
+          action: { kind: "open-file", path: "app/README.md", offset: 0 },
+        },
+      ],
+      navigation: [
+        {
+          kind: "go-parent",
+          label: "⬅️ 返回目录",
+          path: "",
+          page: 1,
+        },
+        {
+          kind: "go-next-page",
+          label: "➡️ 下一页",
+          path: "app",
+          page: 2,
+        },
+      ],
+      hints: [],
+    });
+
+    expect(payload.text).toContain("命令：open 1, open 2, back, next");
+  });
+
   it("renders file previews with command hints", () => {
     const payload = renderTextBrowser({
       kind: "file",
@@ -65,6 +102,7 @@ describe("renderTextBrowser", () => {
     expect(payload.text).toContain("hello");
     expect(payload.text).toContain("类型：file");
     expect(payload.text).toContain("可用操作：📄 继续读取，⬅️ 返回目录");
+    expect(payload.text).toContain("命令：more, back");
   });
 
   it("renders errors with recovery guidance", () => {
@@ -85,5 +123,6 @@ describe("renderTextBrowser", () => {
     expect(payload.text).toContain("错误：目标不存在");
     expect(payload.text).toContain("path does not exist");
     expect(payload.text).toContain("恢复：⬅️ 返回根目录");
+    expect(payload.text).toContain("命令：root");
   });
 });
