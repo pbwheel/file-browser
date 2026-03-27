@@ -135,4 +135,15 @@ describe("handleTelegramCallback", () => {
       "fb|v1|a=list|p=|pg=1",
     );
   });
+
+  it("does not mask downstream tool failures as malformed callback input", async () => {
+    const callFileBrowser = vi.fn().mockRejectedValue(new Error("tool exploded"));
+
+    await expect(
+      handleTelegramCallback("callback_data: fb|v1|a=list|p=app|pg=1", {
+        callFileBrowser,
+        canEditMessage: true,
+      }),
+    ).rejects.toThrow("tool exploded");
+  });
 });
