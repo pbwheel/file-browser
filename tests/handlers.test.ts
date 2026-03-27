@@ -119,4 +119,20 @@ describe("handleTelegramCallback", () => {
     expect(response.method).toBe("sendMessage");
     expect(response.text).toContain("路径不存在");
   });
+
+  it("returns a recoverable error view for malformed callback input", async () => {
+    const callFileBrowser = vi.fn();
+
+    const response = await handleTelegramCallback("callback_data: fb|v1|oops", {
+      callFileBrowser,
+      canEditMessage: true,
+    });
+
+    expect(callFileBrowser).not.toHaveBeenCalled();
+    expect(response.method).toBe("editMessage");
+    expect(response.text).toContain("路径不可访问");
+    expect(response.replyMarkup.inline_keyboard[0][0].callback_data).toBe(
+      "fb|v1|a=list|p=|pg=1",
+    );
+  });
 });

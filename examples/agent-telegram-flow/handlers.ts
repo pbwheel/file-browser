@@ -219,6 +219,26 @@ export async function handleTelegramCallback(
   input: string,
   deps: HandlerDeps,
 ): Promise<TelegramAction> {
-  const intent = parseCallbackInput(input);
-  return handleIntent(intent, deps, deps.canEditMessage === false ? "sendMessage" : "editMessage");
+  const method = deps.canEditMessage === false ? "sendMessage" : "editMessage";
+
+  try {
+    const intent = parseCallbackInput(input);
+    return handleIntent(intent, deps, method);
+  } catch {
+    const view = renderErrorView(
+      {
+        ok: false,
+        error: {
+          code: "INVALID_PATH",
+          message: "malformed callback input",
+        },
+      },
+      "",
+    );
+
+    return {
+      method,
+      ...view,
+    };
+  }
 }
