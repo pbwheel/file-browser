@@ -67,6 +67,32 @@ describe("handleTelegramCallback", () => {
     expect(response.method).toBe("editMessage");
   });
 
+  it("returns to protocol root from a root-level stat view", async () => {
+    const callFileBrowser = vi.fn().mockResolvedValue({
+      ok: true,
+      action: "stat",
+      path: "package.json",
+      name: "package.json",
+      type: "file",
+      size: 120,
+      mtime: "2026-03-27T00:00:00.000Z",
+      readable: true,
+      is_text_likely: true,
+    });
+
+    const response = await handleTelegramCallback(
+      "callback_data: fb|v1|a=stat|p=package.json",
+      {
+        callFileBrowser,
+        canEditMessage: true,
+      },
+    );
+
+    expect(response.replyMarkup.inline_keyboard[0][0].callback_data).toBe(
+      "fb|v1|a=list|p=|pg=1",
+    );
+  });
+
   it("falls back to sendMessage when editMessage is unavailable", async () => {
     const callFileBrowser = vi.fn().mockResolvedValue({
       ok: false,

@@ -157,6 +157,8 @@ function fallbackPathForIntent(intent: BrowserIntent): string {
 }
 
 function renderStatView(result: StatResult): TelegramView {
+  const parentDirectory = path.posix.dirname(result.path);
+
   return {
     text: `文件信息：/${result.path}\n类型：${result.type}\n可读：${result.readable ? "是" : "否"}`,
     replyMarkup: {
@@ -166,7 +168,7 @@ function renderStatView(result: StatResult): TelegramView {
             text: "⬅️ 返回目录",
             callback_data: encodeCallback({
               action: "list",
-              path: normalizeInputPath(path.posix.dirname(result.path)),
+              path: parentDirectory === "." ? "" : normalizeInputPath(parentDirectory),
               page: 1,
             }),
           },
