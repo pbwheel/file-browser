@@ -1,13 +1,15 @@
-import path from "node:path";
-
 import { encodeCallback } from "./callback-protocol.ts";
-
-type BrowserEntryType = "directory" | "file" | "symlink" | "other";
+import { toBrowserViewModel } from "../presenters/model.ts";
+import {
+  renderTelegramBrowser,
+  type TelegramMessagePayload,
+} from "../presenters/telegram.ts";
+import type { BrowserNavAction, BrowserUiAction } from "../presenters/types.ts";
 
 interface BrowserEntry {
   name: string;
   path: string;
-  type: BrowserEntryType;
+  type: "directory" | "file" | "symlink" | "other";
   size: number | null;
   mtime: string;
 }
@@ -43,199 +45,60 @@ interface BrowserErrorResult {
   };
 }
 
-interface TelegramButton {
-  text: string;
-  callback_data: string;
+export interface TelegramView extends TelegramMessagePayload {
 }
 
-export interface TelegramView {
-  text: string;
-  replyMarkup: {
-    inline_keyboard: TelegramButton[][];
-  };
-}
-
-function displayPath(relativePath: string): string {
-  return relativePath === "" ? "/" : `/${relativePath}`;
-}
-
-function chunkButtons(buttons: TelegramButton[], size = 2): TelegramButton[][] {
-  const rows: TelegramButton[][] = [];
-
-  for (let index = 0; index < buttons.length; index += size) {
-    rows.push(buttons.slice(index, index + size));
+function encodeTelegramAction(action: BrowserUiAction | BrowserNavAction): string {
+  switch (action.kind) {
+    case "open-directory":
+      return encodeCallback({
+        action: "list",
+        path: action.path,
+        page: action.page,
+      });
+    case "open-file":
+      return encodeCallback({
+        action: "read_text",
+        path: action.path,
+        offset: action.offset,
+      });
+    case "show-meta":
+      return encodeCallback({
+        action: "stat",
+        path: action.path,
+      });
+    case "go-parent":
+    case "go-root":
+    case "go-prev-page":
+    case "go-next-page":
+      return encodeCallback({
+        action: "list",
+        path: action.path,
+        page: action.page,
+      });
+    case "read-more":
+      return encodeCallback({
+        action: "read_text",
+        path: action.path,
+        offset: action.offset,
+      });
   }
-
-  return rows;
-}
-
-function directoryPathFor(filePath: string): string {
-  const dirname = path.posix.dirname(filePath);
-  return dirname === "." ? "" : dirname;
 }
 
 export function renderDirectoryView(result: ListResult): TelegramView {
-  const directoryButtons = result.entries
-    .filter((entry) => entry.type === "directory")
-    .map((entry) => ({
-      text: `📁 ${entry.name}`,
-      callback_data: encodeCallback({
-        action: "list",
-        path: entry.path,
-        page: 1,
-      }),
-    }));
-
-  const fileButtons = result.entries
-    .filter((entry) => entry.type !== "directory")
-    .map((entry) => ({
-      text: `📄 ${entry.name}`,
-      callback_data:
-        entry.type === "file"
-          ? encodeCallback({
-              action: "read_text",
-              path: entry.path,
-              offset: 0,
-            })
-          : encodeCallback({
-              action: "stat",
-              path: entry.path,
-            }),
-    }));
-
-  const navigationButtons: TelegramButton[] = [];
-
-  if (result.parent_path !== null) {
-    navigationButtons.push({
-      text: "⬅️ 上级",
-      callback_data: encodeCallback({
-        action: "list",
-        path: result.parent_path,
-        page: 1,
-      }),
-    });
-  }
-
-  if (result.has_prev) {
-    navigationButtons.push({
-      text: "⬅️ 上一页",
-      callback_data: encodeCallback({
-        action: "list",
-        path: result.path,
-        page: result.page - 1,
-      }),
-    });
-  }
-
-  if (result.has_next) {
-    navigationButtons.push({
-      text: "➡️ 下一页",
-      callback_data: encodeCallback({
-        action: "list",
-        path: result.path,
-        page: result.page + 1,
-      }),
-    });
-  }
-
-  return {
-    text: `当前目录：${displayPath(result.path)}\n\n请选择：\n- 📁 目录可继续进入\n- 📄 文本文件可打开预览`,
-    replyMarkup: {
-      inline_keyboard: [
-        ...chunkButtons(directoryButtons),
-        ...chunkButtons(fileButtons),
-        ...(navigationButtons.length > 0 ? [navigationButtons] : []),
-      ],
-    },
-  };
+  return renderTelegramBrowser(toBrowserViewModel(result), encodeTelegramAction);
 }
 
 export function renderFileView(result: ReadTextResult): TelegramView {
-  const directoryPath = directoryPathFor(result.path);
-  const rows: TelegramButton[][] = [];
-
-  if (result.truncated) {
-    rows.push([
-      {
-        text: "📄 继续读取",
-        callback_data: encodeCallback({
-          action: "read_text",
-          path: result.path,
-          offset: result.offset + result.max_bytes,
-        }),
-      },
-      {
-        text: "ℹ️ 文件信息",
-        callback_data: encodeCallback({
-          action: "stat",
-          path: result.path,
-        }),
-      },
-    ]);
-  } else {
-    rows.push([
-      {
-        text: "ℹ️ 文件信息",
-        callback_data: encodeCallback({
-          action: "stat",
-          path: result.path,
-        }),
-      },
-    ]);
-  }
-
-  rows.push([
-    {
-      text: "⬅️ 返回目录",
-      callback_data: encodeCallback({
-        action: "list",
-        path: directoryPath,
-        page: 1,
-      }),
-    },
-  ]);
-
-  return {
-    text: `文件：${displayPath(result.path)}\n偏移：${result.offset}\n\n${result.content}`,
-    replyMarkup: {
-      inline_keyboard: rows,
-    },
-  };
-}
-
-function errorMessageFor(code: string): string {
-  switch (code) {
-    case "NOT_FOUND":
-      return "路径不存在";
-    case "ACCESS_DENIED":
-    case "INVALID_PATH":
-      return "路径不可访问";
-    case "NOT_TEXT":
-      return "该文件不是可预览的文本文件";
-    default:
-      return "当前操作失败，请稍后重试";
-  }
+  return renderTelegramBrowser(toBrowserViewModel(result), encodeTelegramAction);
 }
 
 export function renderErrorView(
   result: BrowserErrorResult,
   fallbackPath = "",
 ): TelegramView {
-  return {
-    text: errorMessageFor(result.error.code),
-    replyMarkup: {
-      inline_keyboard: [
-        [
-          {
-            text: fallbackPath === "" ? "⬅️ 返回根目录" : "⬅️ 返回目录",
-            callback_data: encodeCallback({
-              action: "list",
-              path: fallbackPath,
-              page: 1,
-            }),
-          },
-        ],
-      ],
-    },
-  };
+  return renderTelegramBrowser(
+    toBrowserViewModel(result, { fallbackPath }),
+    encodeTelegramAction,
+  );
 }

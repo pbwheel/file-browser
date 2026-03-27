@@ -3,11 +3,12 @@ import path from "node:path";
 import type { BrowserIntent } from "../../src/types.ts";
 import { decodeCallback, encodeCallback } from "./callback-protocol.ts";
 import {
-  renderDirectoryView,
   renderErrorView,
-  renderFileView,
   type TelegramView,
 } from "./render.ts";
+import { toBrowserViewModel } from "../presenters/model.ts";
+import { renderTelegramBrowser } from "../presenters/telegram.ts";
+import type { BrowserNavAction, BrowserUiAction } from "../presenters/types.ts";
 
 interface BrowserErrorResult {
   ok: false;
@@ -15,6 +16,43 @@ interface BrowserErrorResult {
     code: string;
     message: string;
   };
+}
+
+function encodeTelegramAction(action: BrowserUiAction | BrowserNavAction): string {
+  switch (action.kind) {
+    case "open-directory":
+      return encodeCallback({
+        action: "list",
+        path: action.path,
+        page: action.page,
+      });
+    case "open-file":
+      return encodeCallback({
+        action: "read_text",
+        path: action.path,
+        offset: action.offset,
+      });
+    case "show-meta":
+      return encodeCallback({
+        action: "stat",
+        path: action.path,
+      });
+    case "go-parent":
+    case "go-root":
+    case "go-prev-page":
+    case "go-next-page":
+      return encodeCallback({
+        action: "list",
+        path: action.path,
+        page: action.page,
+      });
+    case "read-more":
+      return encodeCallback({
+        action: "read_text",
+        path: action.path,
+        offset: action.offset,
+      });
+  }
 }
 
 interface ListResult {
@@ -154,24 +192,12 @@ function fallbackPathForIntent(intent: BrowserIntent): string {
 
 function renderStatView(result: StatResult): TelegramView {
   const parentDirectory = path.posix.dirname(result.path);
-
-  return {
-    text: `文件信息：/${result.path}\n类型：${result.type}\n可读：${result.readable ? "是" : "否"}`,
-    replyMarkup: {
-      inline_keyboard: [
-        [
-          {
-            text: "⬅️ 返回目录",
-            callback_data: encodeCallback({
-              action: "list",
-              path: parentDirectory === "." ? "" : normalizeInputPath(parentDirectory),
-              page: 1,
-            }),
-          },
-        ],
-      ],
-    },
-  };
+  return renderTelegramBrowser(
+    toBrowserViewModel(result, {
+      fallbackPath: parentDirectory === "." ? "" : normalizeInputPath(parentDirectory),
+    }),
+    encodeTelegramAction,
+  );
 }
 
 function renderResult(result: BrowserResult, fallbackPath: string): TelegramView {
@@ -179,14 +205,14 @@ function renderResult(result: BrowserResult, fallbackPath: string): TelegramView
     return renderErrorView(result, fallbackPath);
   }
 
-  switch (result.action) {
-    case "list":
-      return renderDirectoryView(result);
-    case "read_text":
-      return renderFileView(result);
-    case "stat":
-      return renderStatView(result);
+  if (result.action === "stat") {
+    return renderStatView(result);
   }
+
+  return renderTelegramBrowser(
+    toBrowserViewModel(result, { fallbackPath }),
+    encodeTelegramAction,
+  );
 }
 
 async function handleIntent(

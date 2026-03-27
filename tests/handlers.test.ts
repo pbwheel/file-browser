@@ -88,6 +88,7 @@ describe("handleTelegramCallback", () => {
       },
     );
 
+    expect(response.text).toContain("文本预览：是");
     expect(response.replyMarkup.inline_keyboard[0][0].callback_data).toBe(
       "fb|v1|a=list|p=|pg=1",
     );
@@ -117,7 +118,7 @@ describe("handleTelegramCallback", () => {
       max_bytes: 8192,
     });
     expect(response.method).toBe("sendMessage");
-    expect(response.text).toContain("路径不存在");
+    expect(response.text).toContain("目标不存在");
   });
 
   it("returns a recoverable error view for malformed callback input", async () => {

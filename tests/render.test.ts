@@ -41,11 +41,11 @@ describe("renderDirectoryView", () => {
       text: "📁 archive",
       callback_data: "fb|v1|a=list|p=app/logs/archive|pg=1",
     });
-    expect(view.replyMarkup.inline_keyboard[1][0]).toEqual({
+    expect(view.replyMarkup.inline_keyboard[0][1]).toEqual({
       text: "📄 app.log",
       callback_data: "fb|v1|a=read_text|p=app/logs/app.log|o=0",
     });
-    expect(view.replyMarkup.inline_keyboard[2]).toEqual([
+    expect(view.replyMarkup.inline_keyboard[1]).toEqual([
       {
         text: "⬅️ 上级",
         callback_data: "fb|v1|a=list|p=app|pg=1",
@@ -70,7 +70,7 @@ describe("renderFileView", () => {
       content: "hello\n",
     });
 
-    expect(view.text).toContain("文件：/app/logs/app.log");
+    expect(view.text).toContain("文件预览：/app/logs/app.log");
     expect(view.text).toContain("hello");
     expect(view.replyMarkup.inline_keyboard[0]).toEqual([
       {
@@ -81,11 +81,11 @@ describe("renderFileView", () => {
         text: "ℹ️ 文件信息",
         callback_data: "fb|v1|a=stat|p=app/logs/app.log",
       },
+      {
+        text: "⬅️ 返回目录",
+        callback_data: "fb|v1|a=list|p=app/logs|pg=1",
+      },
     ]);
-    expect(view.replyMarkup.inline_keyboard[1][0]).toEqual({
-      text: "⬅️ 返回目录",
-      callback_data: "fb|v1|a=list|p=app/logs|pg=1",
-    });
   });
 });
 
@@ -102,7 +102,8 @@ describe("renderErrorView", () => {
       "app/logs",
     );
 
-    expect(view.text).toContain("该文件不是可预览的文本文件");
+    expect(view.text).toContain("该文件不可预览");
+    expect(view.text).toContain("file is not readable as text");
     expect(view.replyMarkup.inline_keyboard[0][0]).toEqual({
       text: "⬅️ 返回目录",
       callback_data: "fb|v1|a=list|p=app/logs|pg=1",
