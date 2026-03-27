@@ -27,7 +27,25 @@ The example assumes one tool named `file_browser` with the following request sha
 }
 ```
 
-The example consumes the structured envelopes returned by the plugin service and turns them into Telegram text plus inline keyboard payloads.
+At the OpenClaw tool boundary, the tool returns a wrapped content object:
+
+```json
+{
+  "content": [
+    {
+      "type": "json",
+      "json": {
+        "ok": true,
+        "action": "list",
+        "path": "app",
+        "entries": []
+      }
+    }
+  ]
+}
+```
+
+The example layer reads the browser envelope from `content[0].json` and turns that envelope into Telegram text plus inline keyboard payloads.
 
 ## Callback Protocol Summary
 
@@ -77,6 +95,30 @@ Example tool call:
 }
 ```
 
+Example tool result:
+
+```json
+{
+  "content": [
+    {
+      "type": "json",
+      "json": {
+        "ok": true,
+        "action": "list",
+        "path": "app",
+        "name": "app",
+        "parent_path": "",
+        "page": 1,
+        "page_size": 12,
+        "has_prev": false,
+        "has_next": false,
+        "entries": []
+      }
+    }
+  ]
+}
+```
+
 ## Callback Example
 
 Input:
@@ -106,13 +148,34 @@ Example tool call:
 }
 ```
 
+Example tool result:
+
+```json
+{
+  "content": [
+    {
+      "type": "json",
+      "json": {
+        "ok": true,
+        "action": "read_text",
+        "path": "app/logs/app.log",
+        "offset": 8192,
+        "max_bytes": 8192,
+        "truncated": true,
+        "content": "<next chunk here>"
+      }
+    }
+  ]
+}
+```
+
 ## Example `sendMessage` Payload
 
 Use `sendMessage` for the first browse request or when there is no editable message context:
 
 ```json
 {
-  "action": "sendMessage",
+  "method": "sendMessage",
   "text": "当前目录：/app/logs\n\n请选择：\n- 📁 目录可继续进入\n- 📄 文本文件可打开预览",
   "replyMarkup": {
     "inline_keyboard": [
@@ -134,7 +197,7 @@ Use `editMessage` for callback-driven navigation when the current message can be
 
 ```json
 {
-  "action": "editMessage",
+  "method": "editMessage",
   "text": "文件：/app/logs/app.log\n偏移：8192\n\n<next chunk here>",
   "replyMarkup": {
     "inline_keyboard": [
