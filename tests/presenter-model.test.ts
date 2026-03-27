@@ -81,6 +81,12 @@ describe("toBrowserViewModel", () => {
         "📄 文本文件可打开预览",
       ],
     });
+    expect(vm.kind).toBe("directory");
+
+    if (vm.kind !== "directory") {
+      throw new Error("expected directory view model");
+    }
+
     expect(vm.entries[0]).toEqual({
       label: "src",
       emphasis: "directory",
